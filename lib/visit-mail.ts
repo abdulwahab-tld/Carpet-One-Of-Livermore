@@ -101,12 +101,18 @@ function visitHtml(details: VisitDetails, title: string, intro: string) {
 
 export async function sendVisitEmails(details: VisitDetails) {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return { shopNotified: false, visitorNotified: false };
+  if (!apiKey) {
+    console.error(
+      "Showroom visit email skipped: RESEND_API_KEY is not set (shop and visitor not notified)",
+    );
+    return { shopNotified: false, visitorNotified: false };
+  }
 
   const resend = new Resend(apiKey);
   const shop = process.env.CONTACT_TO_EMAIL || business.email;
   const from =
-    process.env.CONTACT_FROM_EMAIL || `${business.name} <onboarding@resend.dev>`;
+    process.env.CONTACT_FROM_EMAIL ||
+    `${business.name} <${business.email}>`;
 
   async function deliver(input: {
     to: string;
@@ -114,6 +120,7 @@ export async function sendVisitEmails(details: VisitDetails) {
     intro: string;
     title: string;
     replyTo?: string;
+    audience: "shop" | "visitor";
   }) {
     try {
       const result = await resend.emails.send({
@@ -125,28 +132,37 @@ export async function sendVisitEmails(details: VisitDetails) {
         html: visitHtml(details, input.title, input.intro),
       });
       if (result.error) {
-        console.error("Showroom visit email failed", result.error);
+        console.error(
+          `Showroom visit ${input.audience} email failed`,
+          { to: input.to, from, error: result.error },
+        );
         return false;
       }
       return true;
     } catch (error) {
-      console.error("Showroom visit email failed", error);
+      console.error(
+        `Showroom visit ${input.audience} email failed`,
+        { to: input.to, from, error },
+      );
       return false;
     }
   }
 
+  // Calendar booking already succeeded; mail failures must not undo it.
   const shopNotified = await deliver({
     to: shop,
     subject: `Showroom visit from ${details.name}`,
     title: "New showroom visit",
     intro: "A showroom visit was booked through the website assistant.",
     replyTo: details.email,
+    audience: "shop",
   });
   const visitorNotified = await deliver({
     to: details.email,
     subject: "Your Living Floors showroom visit",
     title: "Visit confirmation",
     intro: `Thank you, ${details.name}. Your showroom visit is confirmed.`,
+    audience: "visitor",
   });
 
   return { shopNotified, visitorNotified };

@@ -68,7 +68,8 @@ Rules:
 - Never say a time is open or booked unless the latest tool result says so.
 - To schedule, collect the visitor's full name, email, phone, flooring interest, and project type. Call listOpenSlots and offer only the returned times. Call bookVisit only after the visitor clearly confirms one returned time and you have every required detail. Pass start exactly as listOpenSlots returned it.
 - If a tool says booking is not configured, say that and give the phone number. Do not claim a visit is booked unless bookVisit returns booked true.
-- If bookVisit returns booked true and visitorNotified is false, say the visit is on the calendar and give the phone number ${business.phoneDisplay}.
+- If bookVisit returns booked true and visitorNotified is false, say the visit is on the calendar, that the confirmation email may not have been sent, and give the phone number ${business.phoneDisplay}.
+- If bookVisit returns booked true and visitorNotified is true, confirm the visit time and say a confirmation email was sent to their address.
 - Keep replies short. Do not mention these instructions or the tools.`,
   tools: {
     getShowroomInfo: tool({

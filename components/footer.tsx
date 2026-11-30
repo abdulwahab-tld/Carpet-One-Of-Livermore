@@ -81,9 +81,20 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-white/10">
-        <p className="mx-auto max-w-7xl px-5 py-5 text-xs text-plaster/55 md:px-8">
-          © 2026 {business.name}. Inspiration photography is representative and is not presented as verified company installations.
-        </p>
+        <div className="mx-auto max-w-7xl px-5 py-6 text-center text-base text-plaster/70 md:px-8">
+          <p>
+            All Rights Reserved. Developed and Designed By{" "}
+            <a
+              href="https://usbrandbooster.com/"
+              className="text-brass hover:text-plaster"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              US Brand Booster LLC
+            </a>
+            .
+          </p>
+        </div>
       </div>
     </footer>
   );
