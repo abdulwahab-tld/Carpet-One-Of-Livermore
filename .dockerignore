@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.cursor
+.vercel
+.env
+.env.*
+!.env.example
+npm-debug.log*
+*.tsbuildinfo
+README.md
+AGENTS.md
