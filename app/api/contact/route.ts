@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
 import { contactSchema, fieldErrorsFrom, type ContactPayload } from "@/lib/contact-schema";
+import { sendMail, smtpConfigured } from "@/lib/mail";
 import { business } from "@/lib/site";
 
 function messageBody(data: ContactPayload) {
@@ -37,8 +37,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
+  if (!smtpConfigured()) {
     return NextResponse.json(
       {
         ok: false,
@@ -48,24 +47,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const resend = new Resend(apiKey);
   const to = process.env.CONTACT_TO_EMAIL || business.email;
-  const from =
-    process.env.CONTACT_FROM_EMAIL || `${business.name} <${business.email}>`;
-
-  const { data, error } = await resend.emails.send({
-    from,
-    to: [to],
+  const from = process.env.EMAIL_FROM ?? "";
+  const sent = await sendMail({
+    to,
     replyTo: parsed.data.email,
     subject: `Flooring estimate request from ${parsed.data.name}`,
     text: messageBody(parsed.data),
   });
 
-  if (error) {
-    console.error("Contact form email rejected by Resend", {
+  if (!sent.ok) {
+    console.error("Contact form email rejected by SMTP", {
       to,
       from,
-      error,
+      error: sent.error,
     });
     return NextResponse.json(
       {
@@ -76,11 +71,10 @@ export async function POST(request: Request) {
     );
   }
 
-  console.info("Contact form email accepted by Resend", {
+  console.info("Contact form email sent via SMTP", {
     to,
     from,
-    id: data?.id,
-    note: "Accepted means Resend took the request; check the Resend dashboard for delivery status.",
+    id: sent.id,
   });
 
   return NextResponse.json({ ok: true });
