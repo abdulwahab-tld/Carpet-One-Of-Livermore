@@ -74,17 +74,26 @@ export async function POST(request: Request) {
 
   if (!hasGoogleAiKey()) return textResponse(assistantOfflineMessage());
 
+  const uiMessages = Array.isArray(messages)
+    ? messages.map((message, index) => {
+        if (!message || typeof message !== "object") return message;
+        const record = message as { id?: unknown };
+        if (typeof record.id === "string" && record.id.trim()) return message;
+        return { ...record, id: `msg_${index}` };
+      })
+    : messages;
+
   try {
     return await createAgentUIStreamResponse({
       agent: createShowroomAgent(),
-      uiMessages: messages as unknown[],
+      uiMessages: uiMessages as unknown[],
       onError: (error) => {
-        console.error("Showroom assistant stream error");
+        console.error("Showroom assistant stream error", error);
         return assistantProviderErrorMessage(error);
       },
     });
   } catch (error) {
-    console.error("Showroom assistant request failed");
+    console.error("Showroom assistant request failed", error);
     return textResponse(assistantProviderErrorMessage(error));
   }
 }

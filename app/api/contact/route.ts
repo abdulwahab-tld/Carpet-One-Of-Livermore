@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   const from =
     process.env.CONTACT_FROM_EMAIL || `${business.name} <${business.email}>`;
 
-  const { error } = await resend.emails.send({
+  const { data, error } = await resend.emails.send({
     from,
     to: [to],
     replyTo: parsed.data.email,
@@ -62,6 +62,11 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    console.error("Contact form email rejected by Resend", {
+      to,
+      from,
+      error,
+    });
     return NextResponse.json(
       {
         ok: false,
@@ -70,6 +75,13 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
+
+  console.info("Contact form email accepted by Resend", {
+    to,
+    from,
+    id: data?.id,
+    note: "Accepted means Resend took the request; check the Resend dashboard for delivery status.",
+  });
 
   return NextResponse.json({ ok: true });
 }

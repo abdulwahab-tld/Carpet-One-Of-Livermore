@@ -99,6 +99,19 @@ function visitHtml(details: VisitDetails, title: string, intro: string) {
 </html>`;
 }
 
+function extractFromAddress(from: string) {
+  const match = /<([^>]+)>/.exec(from);
+  return (match?.[1] ?? from).trim().toLowerCase();
+}
+
+function isResendTestSender(from: string) {
+  return extractFromAddress(from).endsWith("@resend.dev");
+}
+
+function sameEmail(a: string, b: string) {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 export async function sendVisitEmails(details: VisitDetails) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -113,6 +126,14 @@ export async function sendVisitEmails(details: VisitDetails) {
   const from =
     process.env.CONTACT_FROM_EMAIL ||
     `${business.name} <${business.email}>`;
+  const testSender = isResendTestSender(from);
+
+  if (testSender) {
+    console.warn(
+      "Showroom visit email: using Resend test sender. Messages can only go to the Resend account owner (CONTACT_TO_EMAIL). Replace CONTACT_FROM_EMAIL with a verified domain address when carpetonel.com is ready.",
+      { from, authorizedRecipient: shop },
+    );
+  }
 
   async function deliver(input: {
     to: string;
@@ -121,6 +142,7 @@ export async function sendVisitEmails(details: VisitDetails) {
     title: string;
     replyTo?: string;
     audience: "shop" | "visitor";
+    intendedTo?: string;
   }) {
     try {
       const result = await resend.emails.send({
@@ -132,18 +154,34 @@ export async function sendVisitEmails(details: VisitDetails) {
         html: visitHtml(details, input.title, input.intro),
       });
       if (result.error) {
-        console.error(
-          `Showroom visit ${input.audience} email failed`,
-          { to: input.to, from, error: result.error },
-        );
+        console.error(`Showroom visit ${input.audience} email rejected by Resend`, {
+          to: input.to,
+          intendedTo: input.intendedTo,
+          from,
+          error: result.error,
+        });
         return false;
       }
+
+      const id =
+        result.data && typeof result.data === "object" && "id" in result.data
+          ? String((result.data as { id?: unknown }).id ?? "")
+          : "";
+      console.info(`Showroom visit ${input.audience} email accepted by Resend`, {
+        to: input.to,
+        intendedTo: input.intendedTo,
+        from,
+        id: id || undefined,
+        note: "Accepted means Resend took the request; check the Resend dashboard for delivery status.",
+      });
       return true;
     } catch (error) {
-      console.error(
-        `Showroom visit ${input.audience} email failed`,
-        { to: input.to, from, error },
-      );
+      console.error(`Showroom visit ${input.audience} email failed`, {
+        to: input.to,
+        intendedTo: input.intendedTo,
+        from,
+        error,
+      });
       return false;
     }
   }
@@ -156,13 +194,35 @@ export async function sendVisitEmails(details: VisitDetails) {
     intro: "A showroom visit was booked through the website assistant.",
     replyTo: details.email,
     audience: "shop",
+    intendedTo: shop,
   });
+
+  let visitorTo = details.email;
+  let visitorIntro = `Thank you, ${details.name}. Your showroom visit is confirmed.`;
+  let visitorSubject = "Your Living Floors showroom visit";
+
+  if (testSender && !sameEmail(details.email, shop)) {
+    console.warn(
+      "Showroom visit visitor email redirected for Resend test sender",
+      {
+        intendedTo: details.email,
+        redirectedTo: shop,
+        reason:
+          "onboarding@resend.dev can only send to the Resend account owner. Use CONTACT_TO_EMAIL as the visitor email, or verify carpetonel.com.",
+      },
+    );
+    visitorTo = shop;
+    visitorSubject = `[TEST visitor copy for ${details.email}] Your Living Floors showroom visit`;
+    visitorIntro = `TEST MODE: customer confirmation originally intended for ${details.email}. Thank you, ${details.name}. Your showroom visit is confirmed.`;
+  }
+
   const visitorNotified = await deliver({
-    to: details.email,
-    subject: "Your Living Floors showroom visit",
+    to: visitorTo,
+    subject: visitorSubject,
     title: "Visit confirmation",
-    intro: `Thank you, ${details.name}. Your showroom visit is confirmed.`,
+    intro: visitorIntro,
     audience: "visitor",
+    intendedTo: details.email,
   });
 
   return { shopNotified, visitorNotified };
